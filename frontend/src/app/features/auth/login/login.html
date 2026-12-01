@@ -1,0 +1,80 @@
+<section class="auth-wrapper">
+  <div class="card auth-card">
+    <h1>Sign In</h1>
+    <p class="auth-subtitle">Access the NLD Logistics Order Management Portal</p>
+
+    @if (statusMessage()) {
+      <div class="alert alert-info" role="status">
+        {{ statusMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="form-group">
+        <label for="login-email">Email Address</label>
+        <input
+          id="login-email"
+          type="email"
+          formControlName="email"
+          placeholder="you@example.com"
+          autocomplete="email"
+          [class.is-invalid]="
+            loginForm.controls.email.invalid &&
+            loginForm.controls.email.touched
+          "
+        />
+        @if (
+          loginForm.controls.email.invalid && loginForm.controls.email.touched
+        ) {
+          <span class="field-error">
+            @if (loginForm.controls.email.hasError('required')) {
+              Email is required.
+            } @else {
+              Enter a valid email address.
+            }
+          </span>
+        }
+      </div>
+
+      <div class="form-group">
+        <label for="login-password">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          formControlName="password"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          [class.is-invalid]="
+            loginForm.controls.password.invalid &&
+            loginForm.controls.password.touched
+          "
+        />
+        @if (
+          loginForm.controls.password.invalid &&
+          loginForm.controls.password.touched
+        ) {
+          <span class="field-error">
+            @if (loginForm.controls.password.hasError('required')) {
+              Password is required.
+            } @else {
+              Password must be at least 6 characters.
+            }
+          </span>
+        }
+      </div>
+
+      <button
+        type="submit"
+        class="btn btn-primary btn-submit"
+        [disabled]="isSubmitting()"
+      >
+        {{ isSubmitting() ? 'Signing in...' : 'Sign In' }}
+      </button>
+    </form>
+
+    <p class="auth-footer">
+      Don't have an account?
+      <a routerLink="/register">Create an account</a>
+    </p>
+  </div>
+</section>

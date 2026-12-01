@@ -1,0 +1,89 @@
+<section class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Products</h1>
+      <p>Browse available inventory by name or SKU.</p>
+    </div>
+
+    @if (authService.hasAccess(['CREATE'])) {
+      <a routerLink="/cart" class="btn btn-primary">
+        View Cart ({{ cartService.itemCount() }})
+      </a>
+    }
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <div class="form-group search-group">
+        <label for="product-search">Search Products</label>
+        <input
+          id="product-search"
+          type="search"
+          [formControl]="searchControl"
+          placeholder="Type product name or SKU..."
+        />
+      </div>
+    </div>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error">{{ errorMessage() }}</div>
+    }
+
+    @if (isLoading()) {
+      <div class="empty-state">Loading products...</div>
+    } @else if (products().length === 0) {
+      <div class="empty-state">
+        No products loaded yet. Product listing and real-time search will
+        connect to <code>GET /products</code> in the next phase.
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Product Name</th>
+              <th>SKU</th>
+              <th>Price</th>
+              <th>Stock Qty</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (product of products(); track product.id) {
+              <tr>
+                <td>{{ product.name }}</td>
+                <td><code>{{ product.sku }}</code></td>
+                <td>{{ product.price | currency }}</td>
+                <td>{{ product.stock_qty }}</td>
+                <td>
+                  <button
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    [disabled]="
+                      product.stock_qty < 1 || !authService.hasAccess(['CREATE'])
+                    "
+                    (click)="onAddToCart(product)"
+                  >
+                    Add to Cart
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="pagination-bar">
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <div class="pagination-actions">
+        <button type="button" class="btn btn-secondary btn-sm" disabled>
+          Previous
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" disabled>
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+</section>

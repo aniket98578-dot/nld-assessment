@@ -1,0 +1,111 @@
+<section class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Orders</h1>
+      <p>Track order status, item counts, and cancel eligible orders.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <form [formGroup]="filterForm" class="filter-bar">
+      <div class="form-group">
+        <label for="order-status">Status</label>
+        <select id="order-status" formControlName="status">
+          <option value="">All Statuses</option>
+          <option value="PENDING">PENDING</option>
+          <option value="CONFIRMED">CONFIRMED</option>
+          <option value="CANCELLED">CANCELLED</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="order-from">From Date</label>
+        <input id="order-from" type="date" formControlName="from" />
+      </div>
+
+      <div class="form-group">
+        <label for="order-to">To Date</label>
+        <input id="order-to" type="date" formControlName="to" />
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          (click)="onResetFilters()"
+        >
+          Reset
+        </button>
+      </div>
+    </form>
+
+    @if (errorMessage()) {
+      <div class="alert alert-error">{{ errorMessage() }}</div>
+    }
+
+    @if (isLoading()) {
+      <div class="empty-state">Loading orders...</div>
+    } @else if (orders().length === 0) {
+      <div class="empty-state">
+        No orders loaded yet. Order history, filtering, pagination, and
+        cancellation will connect to <code>GET /orders</code> in the next phase.
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Order Number</th>
+              <th>Date</th>
+              <th>Status</th>
+              <th>Items</th>
+              <th>Total Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (order of orders(); track order.id) {
+              <tr>
+                <td><code>{{ order.order_number }}</code></td>
+                <td>{{ order.created_at | date: 'mediumDate' }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-pending]="order.status === 'PENDING'"
+                    [class.badge-confirmed]="order.status === 'CONFIRMED'"
+                    [class.badge-cancelled]="order.status === 'CANCELLED'"
+                  >
+                    {{ order.status }}
+                  </span>
+                </td>
+                <td>{{ order.item_count }}</td>
+                <td>{{ order.total_amount | currency }}</td>
+                <td>
+                  @if (canCancel(order)) {
+                    <button type="button" class="btn btn-danger btn-sm">
+                      Cancel Order
+                    </button>
+                  } @else {
+                    <span>—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <div class="pagination-bar">
+      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <div class="pagination-actions">
+        <button type="button" class="btn btn-secondary btn-sm" disabled>
+          Previous
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" disabled>
+          Next
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
