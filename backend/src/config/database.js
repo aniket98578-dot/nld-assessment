@@ -22,10 +22,16 @@ const baseConfig = {
 module.exports = {
   development: {
     ...baseConfig,
+    dialectOptions: {
+      allowPublicKeyRetrieval: true,
+    },
     logging: false,
   },
   test: {
     ...baseConfig,
+    dialectOptions: {
+      allowPublicKeyRetrieval: true,
+    },
     logging: false,
   },
   production: {
