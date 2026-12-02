@@ -3,9 +3,9 @@
     <h1>Create Account</h1>
     <p class="auth-subtitle">Register for NLD Logistics Portal access</p>
 
-    @if (statusMessage()) {
-      <div class="alert alert-info" role="status">
-        {{ statusMessage() }}
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">
+        {{ errorMessage() }}
       </div>
     }
 

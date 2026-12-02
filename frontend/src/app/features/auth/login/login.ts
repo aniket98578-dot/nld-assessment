@@ -1,6 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { extractApiError } from '../../../core/services/api.constants';
+import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -10,9 +14,18 @@ import { RouterLink } from '@angular/router';
 })
 export class Login {
   private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isSubmitting = signal(false);
-  protected readonly statusMessage = signal<string | null>(null);
+  protected readonly errorMessage = signal<string | null>(null);
+  protected readonly successMessage = signal<string | null>(
+    this.route.snapshot.queryParamMap.get('registered') === '1'
+      ? 'Registration successful. Please sign in.'
+      : null
+  );
 
   protected readonly loginForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -25,9 +38,26 @@ export class Login {
       return;
     }
 
-    // Login API integration will be implemented in the next phase.
-    this.statusMessage.set(
-      'Login form validated. Backend authentication integration will be enabled in the next phase.'
-    );
+    this.isSubmitting.set(true);
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+
+    this.authService
+      .login(this.loginForm.getRawValue())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSubmitting.set(false))
+      )
+      .subscribe({
+        next: (response) => {
+          this.authService.setSession(response.data.token, response.data.user);
+          void this.router.navigate(['/products']);
+        },
+        error: (err: unknown) => {
+          this.errorMessage.set(
+            extractApiError(err, 'Unable to sign in. Please try again.')
+          );
+        },
+      });
   }
 }

@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 export const API_BASE_URL = 'http://localhost:5000';
 
 export const API_ENDPOINTS = {
@@ -11,3 +13,20 @@ export const API_ENDPOINTS = {
     cancel: (id: number) => `${API_BASE_URL}/orders/${id}/cancel`,
   },
 } as const;
+
+
+
+export function extractApiError(error: unknown, fallback: string): string {
+  if (error instanceof HttpErrorResponse) {
+    const body = error.error as
+      | { message?: string; details?: string[] }
+      | undefined;
+    if (body?.details && Array.isArray(body.details) && body.details.length > 0) {
+      return body.details.join(', ');
+    }
+    if (body?.message) {
+      return body.message;
+    }
+  }
+  return fallback;
+}

@@ -3,9 +3,15 @@
     <h1>Sign In</h1>
     <p class="auth-subtitle">Access the NLD Logistics Order Management Portal</p>
 
-    @if (statusMessage()) {
-      <div class="alert alert-info" role="status">
-        {{ statusMessage() }}
+    @if (successMessage()) {
+      <div class="alert alert-success" role="status">
+        {{ successMessage() }}
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="alert alert-error" role="alert">
+        {{ errorMessage() }}
       </div>
     }
 

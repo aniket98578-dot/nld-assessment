@@ -16,11 +16,13 @@ const validateRequest = (validatorFn) => {
   };
 };
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const validateRegisterPayload = (req) => {
   const errors = [];
   const { email, password, role, access } = req.body || {};
 
-  if (!email || typeof email !== 'string' || !email.includes('@')) {
+  if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
     errors.push('Valid email is required');
   }
   if (!password || typeof password !== 'string' || password.length < 6) {
@@ -29,8 +31,15 @@ const validateRegisterPayload = (req) => {
   if (!role || !['ADMIN', 'USER'].includes(role)) {
     errors.push('Role must be ADMIN or USER');
   }
-  if (role === 'USER' && access !== undefined && !['VIEW', 'CREATE'].includes(access)) {
+  if (
+    role === 'USER' &&
+    access !== undefined &&
+    !['VIEW', 'CREATE'].includes(access)
+  ) {
     errors.push('Access for USER role must be VIEW or CREATE');
+  }
+  if (role === 'ADMIN' && access !== undefined && access !== null) {
+    errors.push('Access is only applicable for USER role');
   }
 
   return errors;
@@ -40,8 +49,8 @@ const validateLoginPayload = (req) => {
   const errors = [];
   const { email, password } = req.body || {};
 
-  if (!email || typeof email !== 'string') {
-    errors.push('Email is required');
+  if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+    errors.push('Valid email is required');
   }
   if (!password || typeof password !== 'string') {
     errors.push('Password is required');
