@@ -8,8 +8,8 @@
     <a routerLink="/products" class="btn btn-secondary">Back to Products</a>
   </div>
 
-  @if (statusMessage()) {
-    <div class="alert alert-info" role="status">{{ statusMessage() }}</div>
+  @if (errorMessage()) {
+    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
   }
 
   <div class="cart-layout">

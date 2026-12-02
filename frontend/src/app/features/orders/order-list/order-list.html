@@ -39,16 +39,19 @@
       </div>
     </form>
 
+    @if (successMessage()) {
+      <div class="alert alert-success" role="status">{{ successMessage() }}</div>
+    }
+
     @if (errorMessage()) {
-      <div class="alert alert-error">{{ errorMessage() }}</div>
+      <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
     }
 
     @if (isLoading()) {
       <div class="empty-state">Loading orders...</div>
     } @else if (orders().length === 0) {
       <div class="empty-state">
-        No orders loaded yet. Order history, filtering, pagination, and
-        cancellation will connect to <code>GET /orders</code> in the next phase.
+        No orders found for the selected filters.
       </div>
     } @else {
       <div class="table-wrapper">
@@ -67,7 +70,7 @@
             @for (order of orders(); track order.id) {
               <tr>
                 <td><code>{{ order.order_number }}</code></td>
-                <td>{{ order.created_at | date: 'mediumDate' }}</td>
+                <td>{{ order.created_at | date: 'medium' }}</td>
                 <td>
                   <span
                     class="badge"
@@ -82,8 +85,17 @@
                 <td>{{ order.total_amount | currency }}</td>
                 <td>
                   @if (canCancel(order)) {
-                    <button type="button" class="btn btn-danger btn-sm">
-                      Cancel Order
+                    <button
+                      type="button"
+                      class="btn btn-danger btn-sm"
+                      [disabled]="cancellingOrderId() !== null"
+                      (click)="onCancelOrder(order)"
+                    >
+                      {{
+                        cancellingOrderId() === order.id
+                          ? 'Cancelling...'
+                          : 'Cancel Order'
+                      }}
                     </button>
                   } @else {
                     <span>—</span>
@@ -97,12 +109,24 @@
     }
 
     <div class="pagination-bar">
-      <span>Page {{ page() }} of {{ totalPages() }}</span>
+      <span>
+        Page {{ page() }} of {{ totalPages() }} ({{ total() }} total)
+      </span>
       <div class="pagination-actions">
-        <button type="button" class="btn btn-secondary btn-sm" disabled>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="page() <= 1 || isLoading()"
+          (click)="onPreviousPage()"
+        >
           Previous
         </button>
-        <button type="button" class="btn btn-secondary btn-sm" disabled>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="page() >= totalPages() || isLoading()"
+          (click)="onNextPage()"
+        >
           Next
         </button>
       </div>

@@ -1,7 +1,11 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { extractApiError } from '../../core/services/api.constants';
 import { CartService } from '../../core/services/cart.service';
+import { OrderService } from '../../core/services/order.service';
 
 @Component({
   selector: 'app-cart',
@@ -10,10 +14,13 @@ import { CartService } from '../../core/services/cart.service';
   styleUrl: './cart.scss',
 })
 export class Cart {
+  private readonly orderService = inject(OrderService);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly cartService = inject(CartService);
 
   protected readonly isSubmitting = signal(false);
-  protected readonly statusMessage = signal<string | null>(null);
+  protected readonly errorMessage = signal<string | null>(null);
 
   protected onQuantityChange(sku: string, event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -28,13 +35,37 @@ export class Cart {
   }
 
   protected onPlaceOrder(): void {
-    if (this.cartService.items().length === 0) {
+    const items = this.cartService.items();
+    if (items.length === 0 || this.isSubmitting()) {
       return;
     }
 
-    // Transactional order creation will connect to POST /orders in the next phase.
-    this.statusMessage.set(
-      'Order submission will connect to POST /orders in the next phase.'
-    );
+    this.isSubmitting.set(true);
+    this.errorMessage.set(null);
+
+    this.orderService
+      .createOrder({
+        items: items.map((item) => ({
+          sku: item.product.sku,
+          qty: item.quantity,
+        })),
+      })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSubmitting.set(false))
+      )
+      .subscribe({
+        next: (response) => {
+          this.cartService.clearCart();
+          void this.router.navigate(['/orders'], {
+            queryParams: { created: response.data.order_number },
+          });
+        },
+        error: (err: unknown) => {
+          this.errorMessage.set(
+            extractApiError(err, 'Failed to place order. Please try again.')
+          );
+        },
+      });
   }
 }
