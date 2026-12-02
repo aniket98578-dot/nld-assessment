@@ -14,8 +14,6 @@ export const API_ENDPOINTS = {
   },
 } as const;
 
-
-
 export function extractApiError(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
     const body = error.error as

@@ -7,6 +7,11 @@
   margin-bottom: 0;
 }
 
+.out-of-stock {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
 .pagination-actions {
   display: flex;
   gap: 0.5rem;
