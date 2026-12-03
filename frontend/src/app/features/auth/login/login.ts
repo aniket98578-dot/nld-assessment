@@ -3,7 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { extractApiError } from '../../../core/services/api.constants';
+import {
+  EMAIL_PATTERN,
+  extractApiError,
+} from '../../../core/services/api.constants';
 import { AuthService } from '../../../core/services/auth.service';
 
 @Component({
@@ -28,7 +31,15 @@ export class Login {
   );
 
   protected readonly loginForm = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    email: [
+      '',
+      [
+        Validators.required,
+        Validators.email,
+        Validators.pattern(EMAIL_PATTERN),
+        Validators.maxLength(255),
+      ],
+    ],
     password: ['', [Validators.required, Validators.minLength(6)]],
   });
 
@@ -38,12 +49,13 @@ export class Login {
       return;
     }
 
+    const raw = this.loginForm.getRawValue();
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
 
     this.authService
-      .login(this.loginForm.getRawValue())
+      .login({ email: raw.email.trim(), password: raw.password })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.isSubmitting.set(false))

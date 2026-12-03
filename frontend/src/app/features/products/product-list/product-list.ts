@@ -59,16 +59,59 @@ export class ProductList implements OnInit {
   protected readonly total = signal(0);
 
   protected readonly createForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required]],
-    sku: ['', [Validators.required]],
-    price: [0, [Validators.required, Validators.min(0)]],
-    stock_qty: [0, [Validators.required, Validators.min(0)]],
+    name: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.maxLength(255),
+      ],
+    ],
+    sku: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.maxLength(100),
+      ],
+    ],
+    price: [
+      0,
+      [Validators.required, Validators.min(0), Validators.max(99999999.99)],
+    ],
+    stock_qty: [
+      0,
+      [
+        Validators.required,
+        Validators.min(0),
+        Validators.max(2147483647),
+        Validators.pattern(/^\d+$/),
+      ],
+    ],
   });
 
   protected readonly editForm = this.fb.nonNullable.group({
-    name: ['', [Validators.required]],
-    price: [0, [Validators.required, Validators.min(0)]],
-    stock_qty: [0, [Validators.required, Validators.min(0)]],
+    name: [
+      '',
+      [
+        Validators.required,
+        Validators.pattern(/\S/),
+        Validators.maxLength(255),
+      ],
+    ],
+    price: [
+      0,
+      [Validators.required, Validators.min(0), Validators.max(99999999.99)],
+    ],
+    stock_qty: [
+      0,
+      [
+        Validators.required,
+        Validators.min(0),
+        Validators.max(2147483647),
+        Validators.pattern(/^\d+$/),
+      ],
+    ],
   });
 
   private readonly refreshTrigger$ = new Subject<ProductQueryState>();

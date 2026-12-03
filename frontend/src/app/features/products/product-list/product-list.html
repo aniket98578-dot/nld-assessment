@@ -95,7 +95,9 @@
             createForm.controls.stock_qty.invalid &&
             createForm.controls.stock_qty.touched
           ) {
-            <span class="field-error">Stock must be 0 or greater.</span>
+            <span class="field-error">
+              Stock must be a whole number (0 or greater).
+            </span>
           }
         </div>
 
@@ -140,6 +142,13 @@
 
     @if (errorMessage()) {
       <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    }
+
+    @if (editingProductId() !== null && editForm.invalid) {
+      <div class="alert alert-error" role="alert">
+        Name is required, price must be 0 or greater, and stock must be a whole
+        number (0 or greater).
+      </div>
     }
 
     @if (isLoading()) {

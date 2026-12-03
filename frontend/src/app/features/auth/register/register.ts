@@ -3,7 +3,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { extractApiError } from '../../../core/services/api.constants';
+import {
+  EMAIL_PATTERN,
+  extractApiError,
+} from '../../../core/services/api.constants';
 import { AuthService } from '../../../core/services/auth.service';
 import {
   RegisterRequest,
@@ -27,8 +30,23 @@ export class Register {
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly registerForm = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(6)]],
+    email: [
+      '',
+      [
+        Validators.required,
+        Validators.email,
+        Validators.pattern(EMAIL_PATTERN),
+        Validators.maxLength(255),
+      ],
+    ],
+    password: [
+      '',
+      [
+        Validators.required,
+        Validators.minLength(6),
+        Validators.maxLength(128),
+      ],
+    ],
     role: ['USER' as UserRole, [Validators.required]],
     access: ['VIEW' as UserAccess],
   });
@@ -44,8 +62,11 @@ export class Register {
     }
 
     const { email, password, role, access } = this.registerForm.getRawValue();
+    const trimmedEmail = email.trim();
     const payload: RegisterRequest =
-      role === 'USER' ? { email, password, role, access } : { email, password, role };
+      role === 'USER'
+        ? { email: trimmedEmail, password, role, access }
+        : { email: trimmedEmail, password, role };
 
     this.isSubmitting.set(true);
     this.errorMessage.set(null);

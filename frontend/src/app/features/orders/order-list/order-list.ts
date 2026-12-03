@@ -79,8 +79,15 @@ export class OrderList implements OnInit {
           this.isLoading.set(true);
           this.errorMessage.set(null);
         }),
-        switchMap(({ status, from, to, page }) =>
-          this.orderService
+        switchMap(({ status, from, to, page }) => {
+          if (from && to && from > to) {
+            this.isLoading.set(false);
+            this.errorMessage.set(
+              '"From Date" cannot be later than "To Date".'
+            );
+            return EMPTY;
+          }
+          return this.orderService
             .getOrders({
               status,
               from,
@@ -96,8 +103,8 @@ export class OrderList implements OnInit {
                 );
                 return EMPTY;
               })
-            )
-        ),
+            );
+        }),
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe((response) => {

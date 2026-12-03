@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 export const API_BASE_URL = 'http://localhost:5000';
 
+export const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
 export const API_ENDPOINTS = {
   auth: {
     register: `${API_BASE_URL}/auth/register`,
@@ -17,6 +19,9 @@ export const API_ENDPOINTS = {
 
 export function extractApiError(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
+    if (error.status === 0) {
+      return 'Unable to reach the server. Please check that the backend is running.';
+    }
     const body = error.error as
       | { message?: string; details?: string[] }
       | undefined;

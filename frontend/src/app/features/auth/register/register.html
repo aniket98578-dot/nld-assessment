@@ -31,7 +31,7 @@
             @if (registerForm.controls.email.hasError('required')) {
               Email is required.
             } @else {
-              Enter a valid email address.
+              Enter a valid email address (e.g. name@example.com).
             }
           </span>
         }
@@ -57,6 +57,8 @@
           <span class="field-error">
             @if (registerForm.controls.password.hasError('required')) {
               Password is required.
+            } @else if (registerForm.controls.password.hasError('maxlength')) {
+              Password must not exceed 128 characters.
             } @else {
               Password must be at least 6 characters.
             }
