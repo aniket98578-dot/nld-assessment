@@ -35,6 +35,19 @@ export interface Product {
   created_at: string;
 }
 
+export interface CreateProductRequest {
+  name: string;
+  sku: string;
+  stock_qty: number;
+  price: number;
+}
+
+export interface UpdateProductRequest {
+  name?: string;
+  stock_qty?: number;
+  price?: number;
+}
+
 export interface CartItem {
   product: Product;
   quantity: number;
@@ -55,6 +68,7 @@ export interface OrderSummary {
   status: OrderStatus;
   total_amount: number;
   item_count: number;
+  customer_email?: string | null;
   created_at: string;
 }
 

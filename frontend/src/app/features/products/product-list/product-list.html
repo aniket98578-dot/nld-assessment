@@ -2,15 +2,115 @@
   <div class="page-header">
     <div>
       <h1>Products</h1>
-      <p>Browse available inventory by name or SKU.</p>
+      <p>
+        @if (authService.canManageProducts()) {
+          Manage product catalog, pricing, and stock quantities.
+        } @else {
+          Browse available inventory by name or SKU.
+        }
+      </p>
     </div>
 
-    @if (authService.hasAccess(['CREATE'])) {
+    @if (authService.canManageProducts()) {
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="onToggleAddForm()"
+      >
+        {{ showAddForm() ? 'Close Form' : '+ Add Product' }}
+      </button>
+    } @else if (authService.canPlaceOrder()) {
       <a routerLink="/cart" class="btn btn-primary">
         View Cart ({{ cartService.itemCount() }})
       </a>
     }
   </div>
+
+  @if (authService.canManageProducts() && showAddForm()) {
+    <div class="card add-product-card">
+      <h2>Add New Product</h2>
+      <form
+        [formGroup]="createForm"
+        (ngSubmit)="onCreateProduct()"
+        class="add-product-grid"
+        novalidate
+      >
+        <div class="form-group">
+          <label for="new-name">Product Name</label>
+          <input
+            id="new-name"
+            type="text"
+            formControlName="name"
+            placeholder="e.g. Heavy-Duty Shipping Box"
+          />
+          @if (
+            createForm.controls.name.invalid && createForm.controls.name.touched
+          ) {
+            <span class="field-error">Name is required.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="new-sku">SKU</label>
+          <input
+            id="new-sku"
+            type="text"
+            formControlName="sku"
+            placeholder="e.g. SKU013"
+          />
+          @if (
+            createForm.controls.sku.invalid && createForm.controls.sku.touched
+          ) {
+            <span class="field-error">SKU is required.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="new-price">Price</label>
+          <input
+            id="new-price"
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="price"
+          />
+          @if (
+            createForm.controls.price.invalid &&
+            createForm.controls.price.touched
+          ) {
+            <span class="field-error">Price must be 0 or greater.</span>
+          }
+        </div>
+
+        <div class="form-group">
+          <label for="new-stock">Stock Qty</label>
+          <input
+            id="new-stock"
+            type="number"
+            min="0"
+            step="1"
+            formControlName="stock_qty"
+          />
+          @if (
+            createForm.controls.stock_qty.invalid &&
+            createForm.controls.stock_qty.touched
+          ) {
+            <span class="field-error">Stock must be 0 or greater.</span>
+          }
+        </div>
+
+        <div class="add-product-actions">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            [disabled]="isSaving()"
+          >
+            {{ isSaving() ? 'Saving...' : 'Create Product' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
 
   <div class="card">
     <div class="toolbar">
@@ -25,8 +125,17 @@
       </div>
     </div>
 
-    @if (cartFeedback()) {
-      <div class="alert alert-success" role="status">{{ cartFeedback() }}</div>
+    @if (!authService.canPlaceOrder() && !authService.canManageProducts()) {
+      <div class="alert alert-info">
+        Read-only <strong>VIEW</strong> access: you can browse inventory, while
+        placing orders requires <strong>CREATE</strong> access.
+      </div>
+    }
+
+    @if (feedbackMessage()) {
+      <div class="alert alert-success" role="status">
+        {{ feedbackMessage() }}
+      </div>
     }
 
     @if (errorMessage()) {
@@ -52,7 +161,9 @@
               <th>SKU</th>
               <th>Price</th>
               <th>Stock Qty</th>
-              @if (authService.hasAccess(['CREATE'])) {
+              @if (
+                authService.canPlaceOrder() || authService.canManageProducts()
+              ) {
                 <th>Action</th>
               }
             </tr>
@@ -60,31 +171,92 @@
           <tbody>
             @for (product of products(); track product.id) {
               <tr>
-                <td>{{ product.name }}</td>
-                <td><code>{{ product.sku }}</code></td>
-                <td>{{ product.price | currency }}</td>
-                <td>
-                  <span [class.out-of-stock]="product.stock_qty === 0">
-                    {{ product.stock_qty }}
-                  </span>
-                </td>
-                @if (authService.hasAccess(['CREATE'])) {
+                @if (editingProductId() === product.id) {
                   <td>
+                    <input
+                      type="text"
+                      class="inline-input inline-name"
+                      [formControl]="editForm.controls.name"
+                      aria-label="Product Name"
+                    />
+                  </td>
+                  <td><code>{{ product.sku }}</code></td>
+                  <td>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      class="inline-input inline-num"
+                      [formControl]="editForm.controls.price"
+                      aria-label="Price"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      class="inline-input inline-num"
+                      [formControl]="editForm.controls.stock_qty"
+                      aria-label="Stock Quantity"
+                    />
+                  </td>
+                  <td class="inline-actions">
                     <button
                       type="button"
                       class="btn btn-primary btn-sm"
-                      [disabled]="!canAddToCart(product)"
-                      (click)="onAddToCart(product)"
+                      [disabled]="isSaving() || editForm.invalid"
+                      (click)="onSaveEdit(product.id)"
                     >
-                      @if (product.stock_qty === 0) {
-                        Out of Stock
-                      } @else if (getCartQuantity(product.sku) > 0) {
-                        Add Another ({{ getCartQuantity(product.sku) }})
-                      } @else {
-                        Add to Cart
-                      }
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm"
+                      [disabled]="isSaving()"
+                      (click)="onCancelEdit()"
+                    >
+                      Cancel
                     </button>
                   </td>
+                } @else {
+                  <td>{{ product.name }}</td>
+                  <td><code>{{ product.sku }}</code></td>
+                  <td>{{ product.price | currency }}</td>
+                  <td>
+                    <span [class.out-of-stock]="product.stock_qty === 0">
+                      {{ product.stock_qty }}
+                    </span>
+                  </td>
+                  @if (authService.canManageProducts()) {
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        [disabled]="editingProductId() !== null"
+                        (click)="onStartEdit(product)"
+                      >
+                        Edit / Stock
+                      </button>
+                    </td>
+                  } @else if (authService.canPlaceOrder()) {
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        [disabled]="!canAddToCart(product)"
+                        (click)="onAddToCart(product)"
+                      >
+                        @if (product.stock_qty === 0) {
+                          Out of Stock
+                        } @else if (getCartQuantity(product.sku) > 0) {
+                          Add Another ({{ getCartQuantity(product.sku) }})
+                        } @else {
+                          Add to Cart
+                        }
+                      </button>
+                    </td>
+                  }
                 }
               </tr>
             }

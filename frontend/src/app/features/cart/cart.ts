@@ -24,9 +24,21 @@ export class Cart {
 
   protected onQuantityChange(sku: string, event: Event): void {
     const input = event.target as HTMLInputElement;
-    const parsed = Number(input.value);
-    if (!Number.isNaN(parsed)) {
+    if (!input.value.trim()) {
+      return;
+    }
+    const parsed = Math.trunc(Number(input.value));
+    if (!Number.isNaN(parsed) && parsed >= 1) {
       this.cartService.updateQuantity(sku, parsed);
+    }
+  }
+
+  protected onQuantityBlur(sku: string, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const parsed = Math.trunc(Number(input.value));
+    if (!input.value.trim() || Number.isNaN(parsed) || parsed < 1) {
+      input.value = '1';
+      this.cartService.updateQuantity(sku, 1);
     }
   }
 

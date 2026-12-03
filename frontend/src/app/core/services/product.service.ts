@@ -3,8 +3,10 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
   ApiResponse,
+  CreateProductRequest,
   PaginatedResult,
   Product,
+  UpdateProductRequest,
 } from '../../shared/models/api.models';
 import { API_ENDPOINTS } from './api.constants';
 
@@ -36,6 +38,20 @@ export class ProductService {
     return this.http.get<ApiResponse<PaginatedResult<Product>>>(
       API_ENDPOINTS.products,
       { params }
+    );
+  }
+
+  createProduct(payload: CreateProductRequest): Observable<ApiResponse<Product>> {
+    return this.http.post<ApiResponse<Product>>(API_ENDPOINTS.products, payload);
+  }
+
+  updateProduct(
+    id: number,
+    payload: UpdateProductRequest
+  ): Observable<ApiResponse<Product>> {
+    return this.http.patch<ApiResponse<Product>>(
+      API_ENDPOINTS.productById(id),
+      payload
     );
   }
 }

@@ -35,6 +35,10 @@ export class AuthService {
   readonly userAccess = computed<UserAccess | null>(
     () => this.userSignal()?.access ?? null
   );
+  readonly canPlaceOrder = computed(
+    () => this.userRole() === 'USER' && this.userAccess() === 'CREATE'
+  );
+  readonly canManageProducts = computed(() => this.userRole() === 'ADMIN');
 
   register(payload: RegisterRequest): Observable<ApiResponse<AuthUser>> {
     return this.http.post<ApiResponse<AuthUser>>(

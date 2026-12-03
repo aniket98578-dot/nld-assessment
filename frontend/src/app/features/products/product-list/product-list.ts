@@ -1,13 +1,19 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
   catchError,
   debounceTime,
   distinctUntilChanged,
   EMPTY,
+  finalize,
   map,
   merge,
   startWith,
@@ -33,6 +39,7 @@ interface ProductQueryState {
   styleUrl: './product-list.scss',
 })
 export class ProductList implements OnInit {
+  private readonly fb = inject(FormBuilder);
   private readonly productService = inject(ProductService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly authService = inject(AuthService);
@@ -42,13 +49,29 @@ export class ProductList implements OnInit {
   protected readonly searchControl = new FormControl('', { nonNullable: true });
   protected readonly products = signal<Product[]>([]);
   protected readonly isLoading = signal(false);
+  protected readonly isSaving = signal(false);
+  protected readonly showAddForm = signal(false);
+  protected readonly editingProductId = signal<number | null>(null);
   protected readonly errorMessage = signal<string | null>(null);
-  protected readonly cartFeedback = signal<string | null>(null);
+  protected readonly feedbackMessage = signal<string | null>(null);
   protected readonly page = signal(1);
   protected readonly totalPages = signal(1);
   protected readonly total = signal(0);
 
-  private readonly pageTrigger$ = new Subject<ProductQueryState>();
+  protected readonly createForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required]],
+    sku: ['', [Validators.required]],
+    price: [0, [Validators.required, Validators.min(0)]],
+    stock_qty: [0, [Validators.required, Validators.min(0)]],
+  });
+
+  protected readonly editForm = this.fb.nonNullable.group({
+    name: ['', [Validators.required]],
+    price: [0, [Validators.required, Validators.min(0)]],
+    stock_qty: [0, [Validators.required, Validators.min(0)]],
+  });
+
+  private readonly refreshTrigger$ = new Subject<ProductQueryState>();
 
   ngOnInit(): void {
     const searchQuery$ = this.searchControl.valueChanges.pipe(
@@ -59,7 +82,7 @@ export class ProductList implements OnInit {
       map((search): ProductQueryState => ({ search, page: 1 }))
     );
 
-    merge(searchQuery$, this.pageTrigger$)
+    merge(searchQuery$, this.refreshTrigger$)
       .pipe(
         tap(({ page }) => {
           this.page.set(page);
@@ -99,7 +122,7 @@ export class ProductList implements OnInit {
 
   protected canAddToCart(product: Product): boolean {
     return (
-      this.authService.hasAccess(['CREATE']) &&
+      this.authService.canPlaceOrder() &&
       product.stock_qty > 0 &&
       this.getCartQuantity(product.sku) < product.stock_qty
     );
@@ -110,12 +133,117 @@ export class ProductList implements OnInit {
       return;
     }
     this.cartService.addItem(product, 1);
-    this.cartFeedback.set(`Added "${product.name}" to cart.`);
+    this.feedbackMessage.set(`Added "${product.name}" to cart.`);
+  }
+
+  protected onToggleAddForm(): void {
+    const nextState = !this.showAddForm();
+    this.showAddForm.set(nextState);
+    this.errorMessage.set(null);
+    if (nextState) {
+      this.createForm.reset({ name: '', sku: '', price: 0, stock_qty: 0 });
+    }
+  }
+
+  protected onCreateProduct(): void {
+    if (this.createForm.invalid || this.isSaving()) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+
+    const raw = this.createForm.getRawValue();
+    this.isSaving.set(true);
+    this.errorMessage.set(null);
+    this.feedbackMessage.set(null);
+
+    this.productService
+      .createProduct({
+        name: raw.name.trim(),
+        sku: raw.sku.trim(),
+        price: Number(raw.price),
+        stock_qty: Math.trunc(Number(raw.stock_qty)),
+      })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSaving.set(false))
+      )
+      .subscribe({
+        next: (response) => {
+          this.showAddForm.set(false);
+          this.feedbackMessage.set(
+            `Product "${response.data.name}" (${response.data.sku}) created.`
+          );
+          this.refreshTrigger$.next({
+            search: this.searchControl.value.trim(),
+            page: this.page(),
+          });
+        },
+        error: (err: unknown) => {
+          this.errorMessage.set(
+            extractApiError(err, 'Failed to create product.')
+          );
+        },
+      });
+  }
+
+  protected onStartEdit(product: Product): void {
+    this.editingProductId.set(product.id);
+    this.errorMessage.set(null);
+    this.feedbackMessage.set(null);
+    this.editForm.reset({
+      name: product.name,
+      price: product.price,
+      stock_qty: product.stock_qty,
+    });
+  }
+
+  protected onCancelEdit(): void {
+    this.editingProductId.set(null);
+  }
+
+  protected onSaveEdit(productId: number): void {
+    if (this.editForm.invalid || this.isSaving()) {
+      this.editForm.markAllAsTouched();
+      return;
+    }
+
+    const raw = this.editForm.getRawValue();
+    this.isSaving.set(true);
+    this.errorMessage.set(null);
+
+    this.productService
+      .updateProduct(productId, {
+        name: raw.name.trim(),
+        price: Number(raw.price),
+        stock_qty: Math.trunc(Number(raw.stock_qty)),
+      })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSaving.set(false))
+      )
+      .subscribe({
+        next: (response) => {
+          this.editingProductId.set(null);
+          this.products.update((current) =>
+            current.map((item) =>
+              item.id === productId ? response.data : item
+            )
+          );
+          this.feedbackMessage.set(
+            `Updated "${response.data.name}" (Stock: ${response.data.stock_qty}).`
+          );
+        },
+        error: (err: unknown) => {
+          this.errorMessage.set(
+            extractApiError(err, 'Failed to update product.')
+          );
+        },
+      });
   }
 
   protected onPreviousPage(): void {
     if (this.page() > 1 && !this.isLoading()) {
-      this.pageTrigger$.next({
+      this.refreshTrigger$.next({
         search: this.searchControl.value.trim(),
         page: this.page() - 1,
       });
@@ -124,7 +252,7 @@ export class ProductList implements OnInit {
 
   protected onNextPage(): void {
     if (this.page() < this.totalPages() && !this.isLoading()) {
-      this.pageTrigger$.next({
+      this.refreshTrigger$.next({
         search: this.searchControl.value.trim(),
         page: this.page() + 1,
       });

@@ -45,7 +45,8 @@
                       min="1"
                       [max]="item.product.stock_qty"
                       [value]="item.quantity"
-                      (change)="onQuantityChange(item.product.sku, $event)"
+                      (input)="onQuantityChange(item.product.sku, $event)"
+                      (blur)="onQuantityBlur(item.product.sku, $event)"
                     />
                   </td>
                   <td>

@@ -2,7 +2,13 @@
   <div class="page-header">
     <div>
       <h1>Orders</h1>
-      <p>Track order status, item counts, and cancel eligible orders.</p>
+      <p>
+        @if (authService.hasRole(['ADMIN'])) {
+          Monitor all customer orders and cancel eligible orders.
+        } @else {
+          Track order status, item counts, and cancel eligible orders.
+        }
+      </p>
     </div>
   </div>
 
@@ -59,6 +65,9 @@
           <thead>
             <tr>
               <th>Order Number</th>
+              @if (authService.hasRole(['ADMIN'])) {
+                <th>Customer</th>
+              }
               <th>Date</th>
               <th>Status</th>
               <th>Items</th>
@@ -70,6 +79,9 @@
             @for (order of orders(); track order.id) {
               <tr>
                 <td><code>{{ order.order_number }}</code></td>
+                @if (authService.hasRole(['ADMIN'])) {
+                  <td>{{ order.customer_email || '—' }}</td>
+                }
                 <td>{{ order.created_at | date: 'medium' }}</td>
                 <td>
                   <span

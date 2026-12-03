@@ -15,7 +15,7 @@
           Products
         </a>
 
-        @if (authService.hasAccess(['CREATE'])) {
+        @if (authService.canPlaceOrder()) {
           <a
             routerLink="/cart"
             routerLinkActive="active"

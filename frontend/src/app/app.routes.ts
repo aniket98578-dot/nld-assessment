@@ -32,7 +32,7 @@ export const routes: Routes = [
   {
     path: 'cart',
     canActivate: [authGuard, roleGuard],
-    data: { roles: ['ADMIN', 'USER'], access: ['CREATE'] },
+    data: { roles: ['USER'], access: ['CREATE'] },
     loadComponent: () => import('./features/cart/cart').then((m) => m.Cart),
   },
   {
