@@ -15,6 +15,9 @@ export class CartService {
       0
     )
   );
+  readonly hasEmptyStock = computed(() =>
+    this.itemsSignal().some((item) => item.product.stock_qty < 1)
+  );
 
   addItem(product: Product, quantity = 1): void {
     const safeQuantity = Math.max(1, quantity);
@@ -64,5 +67,15 @@ export class CartService {
 
   clearCart(): void {
     this.itemsSignal.set([]);
+  }
+
+  syncProducts(freshProducts: Product[]): void {
+    const bySku = new Map(freshProducts.map((p) => [p.sku, p]));
+    this.itemsSignal.update((current) =>
+      current.map((entry) => {
+        const latest = bySku.get(entry.product.sku);
+        return latest ? { ...entry, product: latest } : entry;
+      })
+    );
   }
 }

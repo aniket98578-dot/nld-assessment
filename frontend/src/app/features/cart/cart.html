@@ -5,11 +5,37 @@
       <p>Review selected items and quantities before placing an order.</p>
     </div>
 
-    <a routerLink="/products" class="btn btn-secondary">Back to Products</a>
+    <div class="header-actions">
+      @if (cartService.items().length > 0) {
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="isRefreshing()"
+          (click)="onRefreshStock()"
+        >
+          {{ isRefreshing() ? 'Refreshing...' : 'Refresh Stock' }}
+        </button>
+      }
+      <a routerLink="/products" class="btn btn-secondary">Back to Products</a>
+    </div>
   </div>
 
+  @if (infoMessage()) {
+    <div class="alert alert-success" role="status">{{ infoMessage() }}</div>
+  }
+
   @if (errorMessage()) {
-    <div class="alert alert-error" role="alert">{{ errorMessage() }}</div>
+    <div class="alert alert-error alert-with-action" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        [disabled]="isRefreshing()"
+        (click)="onRefreshStock()"
+      >
+        {{ isRefreshing() ? 'Refreshing...' : 'Refresh Again' }}
+      </button>
+    </div>
   }
 
   <div class="cart-layout">
@@ -35,7 +61,16 @@
             <tbody>
               @for (item of cartService.items(); track item.product.sku) {
                 <tr>
-                  <td>{{ item.product.name }}</td>
+                  <td>
+                    <div>{{ item.product.name }}</div>
+                    @if (item.product.stock_qty < 1) {
+                      <span class="badge badge-cancelled">Out of Stock</span>
+                    } @else if (item.quantity > item.product.stock_qty) {
+                      <span class="field-error">
+                        Only {{ item.product.stock_qty }} available
+                      </span>
+                    }
+                  </td>
                   <td><code>{{ item.product.sku }}</code></td>
                   <td>{{ item.product.price | currency }}</td>
                   <td>
@@ -44,6 +79,7 @@
                       class="qty-input"
                       min="1"
                       [max]="item.product.stock_qty"
+                      [disabled]="item.product.stock_qty < 1"
                       [value]="item.quantity"
                       (input)="onQuantityChange(item.product.sku, $event)"
                       (blur)="onQuantityBlur(item.product.sku, $event)"
@@ -79,14 +115,34 @@
         <span>Total Amount</span>
         <strong>{{ cartService.totalAmount() | currency }}</strong>
       </div>
-      <button
-        type="button"
-        class="btn btn-primary btn-order"
-        [disabled]="cartService.items().length === 0 || isSubmitting()"
-        (click)="onPlaceOrder()"
-      >
-        {{ isSubmitting() ? 'Placing Order...' : 'Place Order' }}
-      </button>
+
+      @if (cartService.hasEmptyStock()) {
+        <button
+          type="button"
+          class="btn btn-secondary btn-order"
+          [disabled]="notifyRequested() || isRefreshing()"
+          (click)="onNotifyMe()"
+        >
+          {{ notifyRequested() ? 'Notification Requested' : 'Notify Me' }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary btn-refresh-summary"
+          [disabled]="isRefreshing()"
+          (click)="onRefreshStock()"
+        >
+          {{ isRefreshing() ? 'Refreshing Stock...' : 'Refresh Stock' }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-primary btn-order"
+          [disabled]="cartService.items().length === 0 || isSubmitting()"
+          (click)="onPlaceOrder()"
+        >
+          {{ isSubmitting() ? 'Placing Order...' : 'Place Order' }}
+        </button>
+      }
     </aside>
   </div>
 </section>
