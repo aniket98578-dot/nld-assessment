@@ -34,9 +34,9 @@ Logistics product inventory and order management system built for the **NLD Indi
   - Runs inside `sequelize.transaction()` with `Transaction.LOCK.UPDATE` on the order and its product rows (`id ASC`), restricts cancellation to `PENDING` or `CONFIRMED` orders, restores `stock_qty`, and marks the order `CANCELLED`.
 
 ### Role-Based Access Control (RBAC)
-- **`ADMIN`:** `access` is `null`; permitted to view/search products, create products (`POST /products`), update product details & stock (`PATCH /products/:id`), view all users' orders (`GET /orders`), and cancel eligible orders (`POST /orders/:id/cancel`). Not permitted to place orders (`POST /orders` / `/cart`).
-- **`USER` (`VIEW`):** Default least-privilege access when `access` is omitted during `USER` registration; permitted to view products and own orders, restricted (`403` + UI route/action guards) from creating/updating products, placing orders, or cancelling orders.
-- **`USER` (`CREATE`):** Permitted to view products, add items to cart, place orders (`POST /orders`), view own orders, and cancel own eligible orders.
+- **New `USER` (`VIEW` — Default Read-Only):** Whenever a new `USER` registers without `CREATE` access, they default to least-privilege `VIEW` read-only access—permitted to browse/search products (`GET /products`) and view own orders (`GET /orders`), while restricted (`403` + UI route/action guards) from adding to cart, placing orders, cancelling orders, or managing products.
+- **`USER` (`CREATE` — Order-Placing Workflow):** Separate from `VIEW` and `ADMIN`—permitted to browse products, add items to `/cart`, place orders (`POST /orders`), view own orders, and cancel own eligible orders, while restricted (`403`) from adding or editing products.
+- **`ADMIN` (Catalog & Order Management):** `access` is `null`; permitted to add products (`POST /products`), update product pricing & `stock_qty` (`PATCH /products/:id`), view all users' orders (`GET /orders`), and cancel eligible orders (`POST /orders/:id/cancel`). Not permitted to place orders (`POST /orders` / `/cart`).
 
 ### Frontend (Angular Standalone Architecture)
 - **`core/`:** `AuthService`, `ProductService`, `CartService`, `OrderService`, `jwtInterceptor`, `authGuard`, `guestGuard`, and `roleGuard`.

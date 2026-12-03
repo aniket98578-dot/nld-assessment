@@ -82,8 +82,12 @@ backend/
 
 ---
 
-## Concurrency & Error Handling
+## Concurrency, RBAC & Error Handling
 
+- **Role Separation (`rbac.middleware.js`):**
+  - **New `USER` (`VIEW`, default):** Read-only access to `GET /products` and own `GET /orders`; blocked (`403`) from creating/updating products, placing orders, or cancelling orders.
+  - **`USER` (`CREATE`):** Separate order-placing workflow—can place orders (`POST /orders`), view own orders, and cancel own eligible orders; blocked (`403`) from `POST /products` and `PATCH /products/:id`.
+  - **`ADMIN`:** Can add products (`POST /products`), update product details/stock (`PATCH /products/:id`), view all users' orders (`GET /orders`), and cancel eligible orders; blocked (`403`) from `POST /orders`.
 - **Row Locking & Atomic Updates:** `POST /orders`, `POST /orders/:id/cancel`, and `PATCH /products/:id` run inside `sequelize.transaction()` with `Transaction.LOCK.UPDATE` (`SELECT ... FOR UPDATE`) in deterministic SKU/ID order to avoid deadlocks. Stock deductions also enforce `stock_qty >= requestedQty` atomically, backed by `INTEGER.UNSIGNED`.
 - **Error Normalization:** `error.middleware.js` maps `SequelizeValidationError` and malformed JSON (`SyntaxError`) to `400`, `SequelizeUniqueConstraintError` to `409`, and operational `AppError`s to their exact HTTP status codes.
 

@@ -65,6 +65,14 @@ frontend/src/app/
 
 ---
 
+## Role Separation & User Workflows
+
+- **New `USER` (`VIEW` — Default Read-Only):** When a new user registers with `USER` (`VIEW`), they get read-only access—they can search/view products and view their own orders, while **Add to Cart**, `/cart`, **Place Order**, **Cancel Order**, and admin product actions are hidden and restricted.
+- **`USER` (`CREATE` — Separate Order-Placing Workflow):** Works separately from `VIEW` and `ADMIN`—can add available products to `/cart`, update quantities, place orders (`POST /orders`), view their own orders, and cancel their own eligible orders (`PENDING`/`CONFIRMED`), but cannot add or edit products.
+- **`ADMIN` (Catalog & Order Management):** Can add new products (`+ Add Product`), edit existing product prices and `stock_qty` (`Edit / Stock`), view all customer orders, and cancel eligible orders—does not place orders.
+
+---
+
 ## Commands
 
 ```bash
