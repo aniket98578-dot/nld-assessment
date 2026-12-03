@@ -1,15 +1,52 @@
 # NLD Full Stack Assessment
 
-Logistics product inventory and order management application built for the **NLD India Software Pvt. Ltd.** Full Stack Assessment.
-
-> **Current Phase:** Initial Project Setup & Architecture Foundation. Business logic (authentication, JWT issuance, transactional order creation/cancellation, stock deduction, search, and pagination) will be implemented in subsequent phases.
+Logistics product inventory and order management system built for the **NLD India Software Pvt. Ltd.** Full Stack Assessment.
 
 ---
 
 ## Technology Stack
 
-- **Frontend:** Angular 22 (Standalone Components), TypeScript (strict mode), Reactive Forms, RxJS, Custom SCSS
-- **Backend:** Node.js, Express.js, Sequelize ORM, MySQL (`mysql2`), JWT (`jsonwebtoken`), `bcryptjs`
+- **Frontend:** Angular 22 (Standalone Components), TypeScript (strict mode), Reactive Forms, RxJS, Angular Signals, Custom SCSS
+- **Backend:** Node.js, Express.js (v5), Sequelize ORM, MySQL (`mysql2`), JWT (`jsonwebtoken`), `bcryptjs`
+
+---
+
+## Architecture Overview
+
+### Backend (Layered Express + Sequelize)
+- **Routes (`src/routes/`):** Map REST endpoints and attach authentication, RBAC, and request-validation middleware.
+- **Middleware (`src/middleware/`):**
+  - `auth.middleware.js`: Verifies `Authorization: Bearer <token>` JWTs and populates `req.user`.
+  - `rbac.middleware.js`: Enforces `role` (`ADMIN`, `USER`) and `USER`-specific `access` (`VIEW`, `CREATE`).
+  - `validate.middleware.js`: Validates request payloads and returns structured `400` errors.
+  - `error.middleware.js`: Provides `AppError`, `404` fallback, and centralized JSON error handling.
+- **Controllers (`src/controllers/`):** Thin HTTP adapters delegating to services.
+- **Services (`src/services/`):** Business logic, password hashing, JWT issuance, search/pagination, and ORM-managed ACID transactions.
+- **Models & Migrations (`src/models/`, `src/migrations/`):** Define the 4 relational tables (`users`, `products`, `orders`, `order_items`) with foreign keys, unique constraints, unsigned stock/quantity columns, and query indexes.
+
+### Concurrency & Transaction Strategy
+- **`POST /orders` (`order.service.js`):**
+  1. Duplicate SKUs in a request are merged and sorted lexicographically to acquire row locks in a deterministic order (preventing deadlocks).
+  2. Wrapped in `sequelize.transaction()` using `Transaction.LOCK.UPDATE` (`SELECT ... FOR UPDATE`) on all requested `products`.
+  3. Validates SKU existence and stock availability, then deducts `stock_qty` with an atomic `stock_qty >= requestedQty` condition (`UNSIGNED` column + ORM guard ensure stock never goes negative).
+  4. Computes `total_amount` in integer cents from DB unit prices and inserts `Order` + `OrderItem` rows; any failure rolls back the entire transaction.
+- **`POST /orders/:id/cancel` (`order.service.js`):**
+  - Runs inside `sequelize.transaction()` with `Transaction.LOCK.UPDATE` on the order and its product rows (`id ASC`), restricts cancellation to `PENDING` or `CONFIRMED` orders, restores `stock_qty`, and marks the order `CANCELLED`.
+
+### Role-Based Access Control (RBAC)
+- **`ADMIN`:** `access` is `null`; permitted to browse products, place orders, view own orders, and cancel eligible orders.
+- **`USER` (`VIEW`):** Default least-privilege access when `access` is omitted during `USER` registration; permitted to view products and own orders, restricted (`403` + UI route/action guards) from creating or cancelling orders.
+- **`USER` (`CREATE`):** Permitted to view products, add items to cart, place orders, view own orders, and cancel own eligible orders.
+
+### Frontend (Angular Standalone Architecture)
+- **`core/`:** `AuthService`, `ProductService`, `CartService`, `OrderService`, `jwtInterceptor`, `authGuard`, `guestGuard`, and `roleGuard`.
+- **`features/` (Lazy-Loaded Pages):**
+  1. `auth/login` — User sign-in with Reactive Forms validation
+  2. `auth/register` — Registration with `ADMIN`/`USER` role and `VIEW`/`CREATE` access selection
+  3. `products/product-list` — Debounced real-time search (`switchMap`, no search button), pagination, and RBAC-aware cart actions
+  4. `cart` — Quantity updates, item removal, total calculation, and transactional order submission
+  5. `orders/order-list` — Status and date-range filters, pagination, item counts, and order cancellation
+- **`shared/`:** Persistent responsive `Navbar` component and typed API interfaces (`api.models.ts`).
 
 ---
 
@@ -17,7 +54,7 @@ Logistics product inventory and order management application built for the **NLD
 
 ```text
 nld-assessment/
-├── frontend/                  # Angular standalone application
+├── frontend/
 │   └── src/app/
 │       ├── core/
 │       │   ├── guards/        # authGuard, guestGuard, roleGuard
@@ -39,16 +76,16 @@ nld-assessment/
 │       ├── app.routes.ts
 │       └── app.ts
 │
-├── backend/                   # Node.js / Express / Sequelize API
+├── backend/
 │   └── src/
-│       ├── config/            # Environment & Sequelize database config
-│       ├── models/            # Sequelize models & associations
-│       ├── migrations/        # Sequelize schema migrations
-│       ├── seeders/
-│       ├── controllers/       # HTTP request/response handlers
-│       ├── services/          # Business logic layer
-│       ├── routes/            # Express API route definitions
-│       ├── middleware/        # Auth, RBAC, validation, error handling
+│       ├── config/            # env.js, database.js
+│       ├── models/            # User, Product, Order, OrderItem & associations
+│       ├── migrations/        # 4 Sequelize schema migrations
+│       ├── seeders/           # Sample product seeder (SKU001-SKU012)
+│       ├── controllers/       # auth, product, order controllers
+│       ├── services/          # auth, product, order services
+│       ├── routes/            # Express routes
+│       ├── middleware/        # auth, rbac, validate, error middleware
 │       ├── app.js
 │       └── server.js
 │
@@ -60,32 +97,30 @@ nld-assessment/
 
 ## Database Schema (MySQL + Sequelize)
 
-The schema consists of four tables defined via Sequelize migrations and models:
-
-1. **`users`**: `id`, `email` (UNIQUE), `password_hash`, `role` (`ADMIN`, `USER`), `access` (`VIEW`, `CREATE` — for `USER` role), `created_at`
-2. **`products`**: `id`, `name`, `sku` (UNIQUE), `stock_qty` (unsigned), `price`, `created_at`
-3. **`orders`**: `id`, `user_id` (FK → `users.id`), `order_number` (UNIQUE), `status` (`PENDING`, `CONFIRMED`, `CANCELLED`), `total_amount`, `created_at`
-4. **`order_items`**: `id`, `order_id` (FK → `orders.id`), `product_id` (FK → `products.id`), `quantity` (unsigned), `unit_price`, `created_at`
+1. **`users`**: `id` (PK), `email` (UNIQUE), `password_hash`, `role` (`ADMIN`, `USER`), `access` (`VIEW`, `CREATE` — for `USER` role only), `created_at`
+2. **`products`**: `id` (PK), `name`, `sku` (UNIQUE), `stock_qty` (`UNSIGNED`), `price` (`DECIMAL(10, 2)`), `created_at`
+3. **`orders`**: `id` (PK), `user_id` (FK → `users.id`), `order_number` (UNIQUE), `status` (`PENDING`, `CONFIRMED`, `CANCELLED`), `total_amount` (`DECIMAL(10, 2)`), `created_at`
+4. **`order_items`**: `id` (PK), `order_id` (FK → `orders.id`), `product_id` (FK → `products.id`), `quantity` (`UNSIGNED`), `unit_price` (`DECIMAL(10, 2)`), `created_at`
 
 ---
 
-## Planned API Endpoints
+## API Endpoints
 
-| Method | Endpoint | Purpose | Protection |
+| Method | Endpoint | Purpose | Auth & RBAC |
 |---|---|---|---|
 | `GET` | `/health` | Service & DB health check | Public |
 | `POST` | `/auth/register` | Register user (`ADMIN` / `USER`) | Public |
 | `POST` | `/auth/login` | Authenticate user & issue JWT | Public |
-| `GET` | `/products` | List and search products | JWT (`ADMIN`, `USER`) |
-| `POST` | `/orders` | Create order (transactional stock deduction) | JWT (`ADMIN`, `USER` + `CREATE`) |
-| `GET` | `/orders` | Get filtered, paginated orders | JWT (`ADMIN`, `USER`) |
-| `POST` | `/orders/:id/cancel` | Cancel eligible order & restore stock | JWT (`ADMIN`, `USER` + `CREATE`) |
+| `GET` | `/products` | Search & paginate products (`search`, `page`, `limit`) | JWT (`ADMIN`, `USER`) |
+| `POST` | `/orders` | Create order (transaction + row lock) | JWT (`ADMIN`, `USER` with `CREATE`) |
+| `GET` | `/orders` | Filter (`status`, `from`, `to`), paginate, sort `created_at DESC` | JWT (`ADMIN`, `USER`) |
+| `POST` | `/orders/:id/cancel` | Cancel `PENDING`/`CONFIRMED` order & restore stock | JWT (`ADMIN`, `USER` with `CREATE`) |
 
 ---
 
 ## Environment Configuration
 
-Copy `backend/.env.example` to `backend/.env` and configure your local MySQL and JWT settings:
+Copy `backend/.env.example` to `backend/.env` and configure your MySQL and JWT settings:
 
 ```env
 PORT=5000
@@ -102,26 +137,35 @@ JWT_EXPIRES_IN=1d
 
 ---
 
-## Running the Project
+## Setup & Run Instructions
 
-### 1. Backend
+### 1. Create MySQL Database
+Ensure MySQL 8 is running and create the empty schema matching `DB_NAME` in `backend/.env`:
+```sql
+CREATE DATABASE IF NOT EXISTS nld_assessment;
+```
 
+### 2. Backend Setup, Migrations & Seed Data
 ```bash
 cd backend
 npm install
-# Ensure MySQL is running and database exists, then run migrations:
 npm run db:migrate
-# Start development server:
+npm run db:seed
 npm run dev
 ```
+- Backend API runs on `http://localhost:5000` (health check: `http://localhost:5000/health`).
 
-### 2. Frontend
-
+### 3. Frontend Setup & Run
 ```bash
 cd frontend
 npm install
 npm start
 ```
+- Frontend runs on `http://localhost:4200`.
 
-- Frontend runs on `http://localhost:4200`
-- Backend runs on `http://localhost:5000`
+### 4. Frontend Build & Tests
+```bash
+cd frontend
+npm run build
+npm test -- --watch=false
+```
