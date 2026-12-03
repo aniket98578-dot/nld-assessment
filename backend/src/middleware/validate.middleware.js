@@ -80,9 +80,61 @@ const validateCreateOrderPayload = (req) => {
   return errors;
 };
 
+const validateCreateProductPayload = (req) => {
+  const errors = [];
+  const { name, sku, stock_qty, price } = req.body || {};
+
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    errors.push('Product name is required');
+  }
+  if (!sku || typeof sku !== 'string' || !sku.trim()) {
+    errors.push('Product SKU is required');
+  }
+  if (!Number.isInteger(stock_qty) || stock_qty < 0) {
+    errors.push('stock_qty must be a non-negative integer');
+  }
+  if (typeof price !== 'number' || Number.isNaN(price) || price < 0) {
+    errors.push('price must be a non-negative number');
+  }
+
+  return errors;
+};
+
+const validateUpdateProductPayload = (req) => {
+  const errors = [];
+  const { name, stock_qty, price } = req.body || {};
+  const hasAnyField =
+    name !== undefined || stock_qty !== undefined || price !== undefined;
+
+  if (!hasAnyField) {
+    errors.push('At least one of name, stock_qty, or price must be provided');
+    return errors;
+  }
+
+  if (name !== undefined && (typeof name !== 'string' || !name.trim())) {
+    errors.push('Product name cannot be empty');
+  }
+  if (
+    stock_qty !== undefined &&
+    (!Number.isInteger(stock_qty) || stock_qty < 0)
+  ) {
+    errors.push('stock_qty must be a non-negative integer');
+  }
+  if (
+    price !== undefined &&
+    (typeof price !== 'number' || Number.isNaN(price) || price < 0)
+  ) {
+    errors.push('price must be a non-negative number');
+  }
+
+  return errors;
+};
+
 module.exports = {
   validateRequest,
   validateRegisterPayload,
   validateLoginPayload,
   validateCreateOrderPayload,
+  validateCreateProductPayload,
+  validateUpdateProductPayload,
 };
