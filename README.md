@@ -34,18 +34,18 @@ Logistics product inventory and order management system built for the **NLD Indi
   - Runs inside `sequelize.transaction()` with `Transaction.LOCK.UPDATE` on the order and its product rows (`id ASC`), restricts cancellation to `PENDING` or `CONFIRMED` orders, restores `stock_qty`, and marks the order `CANCELLED`.
 
 ### Role-Based Access Control (RBAC)
-- **`ADMIN`:** `access` is `null`; permitted to browse products, place orders, view own orders, and cancel eligible orders.
-- **`USER` (`VIEW`):** Default least-privilege access when `access` is omitted during `USER` registration; permitted to view products and own orders, restricted (`403` + UI route/action guards) from creating or cancelling orders.
-- **`USER` (`CREATE`):** Permitted to view products, add items to cart, place orders, view own orders, and cancel own eligible orders.
+- **`ADMIN`:** `access` is `null`; permitted to view/search products, create products (`POST /products`), update product details & stock (`PATCH /products/:id`), view all users' orders (`GET /orders`), and cancel eligible orders (`POST /orders/:id/cancel`). Not permitted to place orders (`POST /orders` / `/cart`).
+- **`USER` (`VIEW`):** Default least-privilege access when `access` is omitted during `USER` registration; permitted to view products and own orders, restricted (`403` + UI route/action guards) from creating/updating products, placing orders, or cancelling orders.
+- **`USER` (`CREATE`):** Permitted to view products, add items to cart, place orders (`POST /orders`), view own orders, and cancel own eligible orders.
 
 ### Frontend (Angular Standalone Architecture)
 - **`core/`:** `AuthService`, `ProductService`, `CartService`, `OrderService`, `jwtInterceptor`, `authGuard`, `guestGuard`, and `roleGuard`.
 - **`features/` (Lazy-Loaded Pages):**
   1. `auth/login` — User sign-in with Reactive Forms validation
   2. `auth/register` — Registration with `ADMIN`/`USER` role and `VIEW`/`CREATE` access selection
-  3. `products/product-list` — Debounced real-time search (`switchMap`, no search button), pagination, and RBAC-aware cart actions
-  4. `cart` — Quantity updates, item removal, total calculation, and transactional order submission
-  5. `orders/order-list` — Status and date-range filters, pagination, item counts, and order cancellation
+  3. `products/product-list` — Debounced real-time search (`switchMap`, no search button), pagination, `ADMIN` inline product creation & stock/price editing, and `USER (CREATE)` cart actions
+  4. `cart` — Quantity updates, item removal, total calculation, and transactional order submission (`USER (CREATE)` only)
+  5. `orders/order-list` — Status and date-range filters, pagination, item counts, customer column for `ADMIN`, and order cancellation
 - **`shared/`:** Persistent responsive `Navbar` component and typed API interfaces (`api.models.ts`).
 
 ---
@@ -112,8 +112,10 @@ nld-assessment/
 | `POST` | `/auth/register` | Register user (`ADMIN` / `USER`) | Public |
 | `POST` | `/auth/login` | Authenticate user & issue JWT | Public |
 | `GET` | `/products` | Search & paginate products (`search`, `page`, `limit`) | JWT (`ADMIN`, `USER`) |
-| `POST` | `/orders` | Create order (transaction + row lock) | JWT (`ADMIN`, `USER` with `CREATE`) |
-| `GET` | `/orders` | Filter (`status`, `from`, `to`), paginate, sort `created_at DESC` | JWT (`ADMIN`, `USER`) |
+| `POST` | `/products` | Create new product | JWT (`ADMIN` only) |
+| `PATCH` | `/products/:id` | Update product details or `stock_qty` | JWT (`ADMIN` only) |
+| `POST` | `/orders` | Create order (transaction + row lock) | JWT (`USER` with `CREATE` only) |
+| `GET` | `/orders` | Filter (`status`, `from`, `to`), paginate, sort `created_at DESC` (`ADMIN`: all, `USER`: own) | JWT (`ADMIN`, `USER`) |
 | `POST` | `/orders/:id/cancel` | Cancel `PENDING`/`CONFIRMED` order & restore stock | JWT (`ADMIN`, `USER` with `CREATE`) |
 
 ---
