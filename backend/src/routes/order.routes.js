@@ -12,10 +12,11 @@ const {
 
 const router = express.Router();
 
-router.use(authenticate, authorizeRoles('ADMIN', 'USER'));
+router.use(authenticate);
 
 router.post(
   '/',
+  authorizeRoles('USER'),
   authorizeAccess('CREATE'),
   validateRequest(validateCreateOrderPayload),
   orderController.createOrder
@@ -23,12 +24,14 @@ router.post(
 
 router.get(
   '/',
+  authorizeRoles('ADMIN', 'USER'),
   authorizeAccess('VIEW', 'CREATE'),
   orderController.getOrders
 );
 
 router.post(
   '/:id/cancel',
+  authorizeRoles('ADMIN', 'USER'),
   authorizeAccess('CREATE'),
   orderController.cancelOrder
 );

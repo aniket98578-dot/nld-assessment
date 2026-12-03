@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { Op } = require('sequelize');
-const { sequelize, Order, OrderItem, Product } = require('../models');
+const { sequelize, Order, OrderItem, Product, User } = require('../models');
 const { AppError } = require('../middleware/error.middleware');
 
 const DEFAULT_PAGE = 1;
@@ -41,6 +41,7 @@ const formatOrderSummary = (order, itemCount) => ({
   status: order.status,
   total_amount: Number(order.total_amount),
   item_count: Number(itemCount),
+  customer_email: order.user ? order.user.email : null,
   created_at: order.created_at,
 });
 
@@ -154,9 +155,8 @@ const getOrders = async (currentUser, query = {}) => {
   const limit = Math.min(parsePositiveInt(query.limit, DEFAULT_LIMIT), MAX_LIMIT);
   const offset = (page - 1) * limit;
 
-  const where = {
-    user_id: currentUser.id,
-  };
+  const isAdmin = currentUser.role === 'ADMIN';
+  const where = isAdmin ? {} : { user_id: currentUser.id };
 
   if (typeof query.status === 'string' && query.status.trim()) {
     const status = query.status.trim().toUpperCase();
@@ -184,6 +184,17 @@ const getOrders = async (currentUser, query = {}) => {
 
   const { count, rows } = await Order.findAndCountAll({
     where,
+    ...(isAdmin
+      ? {
+          include: [
+            {
+              model: User,
+              as: 'user',
+              attributes: ['email'],
+            },
+          ],
+        }
+      : {}),
     attributes: [
       'id',
       'order_number',
