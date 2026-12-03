@@ -172,6 +172,10 @@ const getOrders = async (currentUser, query = {}) => {
   const fromDate = parseFilterDate(query.from, false);
   const toDate = parseFilterDate(query.to, true);
 
+  if (fromDate && toDate && fromDate > toDate) {
+    throw new AppError('"from" date cannot be later than "to" date', 400);
+  }
+
   if (fromDate || toDate) {
     where.created_at = {};
     if (fromDate) {
@@ -186,14 +190,14 @@ const getOrders = async (currentUser, query = {}) => {
     where,
     ...(isAdmin
       ? {
-          include: [
-            {
-              model: User,
-              as: 'user',
-              attributes: ['email'],
-            },
-          ],
-        }
+        include: [
+          {
+            model: User,
+            as: 'user',
+            attributes: ['email'],
+          },
+        ],
+      }
       : {}),
     attributes: [
       'id',
