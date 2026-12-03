@@ -1,59 +1,84 @@
-# Frontend
+# NLD Logistics Portal — Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+Angular 22 standalone application for the **NLD India Software Pvt. Ltd.** Full Stack Assessment.
 
-## Development server
+---
 
-To start a local development server, run:
+## Technology Stack
 
-```bash
-ng serve
+- **Framework:** Angular 22.3 (Standalone Components, lazy-loaded routes)
+- **Language:** TypeScript (`strict: true`)
+- **State & Async:** Angular Signals + RxJS (`switchMap`, `debounceTime`, `distinctUntilChanged`, `forkJoin`)
+- **Forms & Validation:** Reactive Forms (`EMAIL_PATTERN`, length/numeric/integer bounds, date range checks)
+- **Styling:** Custom SCSS (`src/styles.scss` design tokens + component styles)
+- **Testing:** Vitest (`ng test`)
+
+---
+
+## Folder Structure
+
+```text
+frontend/src/app/
+├── core/
+│   ├── guards/
+│   │   ├── auth.guard.ts          # authGuard & guestGuard
+│   │   └── role.guard.ts          # Role & access-based route protection
+│   ├── interceptors/
+│   │   └── jwt.interceptor.ts     # Attaches Bearer JWT & handles 401 logout
+│   └── services/
+│       ├── api.constants.ts       # API endpoints, EMAIL_PATTERN, extractApiError
+│       ├── auth.service.ts        # Auth state, JWT session, role/access signals
+│       ├── product.service.ts     # GET /products, POST /products, PATCH /products/:id
+│       ├── cart.service.ts        # Cart signals, stock sync, total calculation
+│       └── order.service.ts       # POST /orders, GET /orders, POST /orders/:id/cancel
+├── features/
+│   ├── auth/
+│   │   ├── login/                 # /login
+│   │   └── register/              # /register
+│   ├── products/product-list/     # /products
+│   ├── cart/                      # /cart (USER CREATE only)
+│   └── orders/order-list/         # /orders
+└── shared/
+    ├── components/navbar/         # Role-aware top navigation bar
+    └── models/api.models.ts       # Typed request/response interfaces
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+---
 
-## Code scaffolding
+## Pages & Role Behavior
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+1. **Login (`/login`) & Register (`/register`):**
+   - Reactive Form validation with strict email pattern (`EMAIL_PATTERN`) and min 6-character password.
+   - Supports `ADMIN` and `USER` (`VIEW` or `CREATE` access).
+2. **Products (`/products`):**
+   - Automatic real-time search by product name or SKU (`debounceTime(300)` + `switchMap`, no search button) and pagination.
+   - **`ADMIN`:** Inline **`+ Add Product`** creation and **`Edit / Stock`** row updates.
+   - **`USER (CREATE)`:** **Add to Cart** actions capped by live `stock_qty`.
+   - **`USER (VIEW)`:** Read-only inventory view with access notice.
+3. **Shopping Cart (`/cart` — `USER` with `CREATE` access only):**
+   - Live quantity updates, item removal, and order total calculation.
+   - On `409 Conflict` (concurrent order depleted stock), automatically refreshes live stock (`Refresh Stock`), highlights out-of-stock items, and switches **Place Order** to **Notify Me** with **Refresh Again** support.
+4. **Orders (`/orders`):**
+   - Filters by status (`PENDING`, `CONFIRMED`, `CANCELLED`) and date range (`from` / `to`), pagination, item counts, and cancellation of eligible orders.
+   - **`ADMIN`:** Views all users' orders with a **Customer** email column.
+   - **`USER`:** Views only their own orders.
 
-```bash
-ng generate component component-name
-```
+---
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Commands
 
 ```bash
-ng test
+# Install dependencies
+npm install
+
+# Start development server (http://localhost:4200)
+npm start
+
+# Production build
+npm run build
+
+# Run unit tests
+npm test -- --watch=false
 ```
 
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+> Make sure the backend API is running on `http://localhost:5000` (configured in `src/app/core/services/api.constants.ts`).

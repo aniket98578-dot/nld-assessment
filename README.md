@@ -18,8 +18,8 @@ Logistics product inventory and order management system built for the **NLD Indi
 - **Middleware (`src/middleware/`):**
   - `auth.middleware.js`: Verifies `Authorization: Bearer <token>` JWTs and populates `req.user`.
   - `rbac.middleware.js`: Enforces `role` (`ADMIN`, `USER`) and `USER`-specific `access` (`VIEW`, `CREATE`).
-  - `validate.middleware.js`: Validates request payloads and returns structured `400` errors.
-  - `error.middleware.js`: Provides `AppError`, `404` fallback, and centralized JSON error handling.
+  - `validate.middleware.js`: Validates auth (including strict TLD email checks), product, and order payloads and returns structured `400` errors.
+  - `error.middleware.js`: Provides `AppError`, `404` fallback, and centralized JSON error handling (normalizing `SequelizeValidationError`, `SequelizeUniqueConstraintError`, and malformed JSON to `400`/`409`).
 - **Controllers (`src/controllers/`):** Thin HTTP adapters delegating to services.
 - **Services (`src/services/`):** Business logic, password hashing, JWT issuance, search/pagination, and ORM-managed ACID transactions.
 - **Models & Migrations (`src/models/`, `src/migrations/`):** Define the 4 relational tables (`users`, `products`, `orders`, `order_items`) with foreign keys, unique constraints, unsigned stock/quantity columns, and query indexes.
@@ -44,7 +44,7 @@ Logistics product inventory and order management system built for the **NLD Indi
   1. `auth/login` — User sign-in with Reactive Forms validation
   2. `auth/register` — Registration with `ADMIN`/`USER` role and `VIEW`/`CREATE` access selection
   3. `products/product-list` — Debounced real-time search (`switchMap`, no search button), pagination, `ADMIN` inline product creation & stock/price editing, and `USER (CREATE)` cart actions
-  4. `cart` — Quantity updates, item removal, total calculation, and transactional order submission (`USER (CREATE)` only)
+  4. `cart` — Quantity updates, item removal, total calculation, transactional order submission (`USER (CREATE)` only), automatic live stock refresh on `409` stock conflicts, and `Notify Me` / `Refresh Stock` handling when items go out of stock
   5. `orders/order-list` — Status and date-range filters, pagination, item counts, customer column for `ADMIN`, and order cancellation
 - **`shared/`:** Persistent responsive `Navbar` component and typed API interfaces (`api.models.ts`).
 
@@ -156,6 +156,7 @@ npm run db:seed
 npm run dev
 ```
 - Backend API runs on `http://localhost:5000` (health check: `http://localhost:5000/health`).
+- See [backend/README.md](backend/README.md) for backend details and sample API payloads.
 
 ### 3. Frontend Setup & Run
 ```bash
@@ -164,6 +165,7 @@ npm install
 npm start
 ```
 - Frontend runs on `http://localhost:4200`.
+- See [frontend/README.md](frontend/README.md) for frontend structure, routes, and testing details.
 
 ### 4. Frontend Build & Tests
 ```bash
